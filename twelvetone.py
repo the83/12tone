@@ -76,6 +76,8 @@ def cmd_convert(argv: list[str]) -> int:
     ap.add_argument("--soundfont", type=Path, help="General MIDI .sf2 (default soundfonts/GeneralUser-GS.sf2)")
     ap.add_argument("--gain", type=float, default=0.6, help="fluidsynth gain (default 0.6)")
     ap.add_argument("--no-mp3", action="store_true", help="skip audio rendering")
+    ap.add_argument("--keep-tail", action="store_true",
+                    help="keep trailing silence after the last note (default: trim it)")
     a = ap.parse_args(argv)
 
     try:
@@ -97,7 +99,10 @@ def cmd_convert(argv: list[str]) -> int:
     fm = rows.forms(row)
 
     results = serialize(analysis, fm, strict=a.strict, seed=a.seed)
-    out_midi = apply(analysis)
+    out_midi = apply(analysis, trim_tail=not a.keep_tail)
+    trimmed = midi.length - out_midi.length
+    if trimmed > 1:
+        print(f"Trimmed {trimmed:.1f}s of trailing silence ({midi.length:.1f}s -> {out_midi.length:.1f}s)")
 
     outdir = a.outdir or a.input.parent
     outdir.mkdir(parents=True, exist_ok=True)
@@ -119,7 +124,8 @@ def cmd_convert(argv: list[str]) -> int:
     print(f"Report: {txt_path}")
     if not a.no_mp3:
         try:
-            render_mp3(mid_path, mp3_path, a.soundfont, gain=a.gain)
+            render_mp3(mid_path, mp3_path, a.soundfont, gain=a.gain,
+                       max_seconds=out_midi.length + 3)
             print(f"MP3:    {mp3_path}")
         except RenderError as e:
             print(f"MP3 rendering failed: {e}", file=sys.stderr)

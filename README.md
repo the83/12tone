@@ -35,6 +35,7 @@ make demo | make test | make clean
 | `--soundfont path.sf2` | a different GM soundfont |
 | `--gain 0.6` | FluidSynth output gain |
 | `--no-mp3` | skip rendering |
+| `--keep-tail` | keep trailing silence (by default, dead time after the last note is trimmed; many MIDI files declare an end far past the music) |
 
 Independent check: `python twelvetone.py verify out/song_12tone.mid` reads the row from the `.txt` report, or you can pass `--row`.
 

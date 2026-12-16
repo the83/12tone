@@ -64,3 +64,18 @@ def test_cli_end_to_end(sample, tmp_path):
     r = subprocess.run([sys.executable, str(ROOT / "twelvetone.py"), "verify", str(mid)],
                        capture_output=True, text=True)
     assert r.returncode == 0, r.stdout
+
+
+def test_trailing_silence_is_trimmed(sample, tmp_path):
+    src = mido.MidiFile(sample)
+    src.tracks[0][-1].time += 100 * src.ticks_per_beat  # conductor track ends 100 beats late
+    padded = tmp_path / "padded.mid"
+    src.save(padded)
+
+    a = analyze(mido.MidiFile(padded))
+    serialize(a, rows.forms(ROW))
+    trimmed = apply(a)
+    kept = apply(a, trim_tail=False)
+    original = mido.MidiFile(sample).length
+    assert abs(kept.length - mido.MidiFile(padded).length) < 0.01
+    assert original <= trimmed.length < original + 1.0

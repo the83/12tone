@@ -14,7 +14,10 @@ class RenderError(RuntimeError):
 
 
 def render_mp3(midi_path: Path, mp3_path: Path, soundfont: Path | None = None,
-               gain: float = 0.6, sample_rate: int = 44100) -> Path:
+               gain: float = 0.6, sample_rate: int = 44100,
+               max_seconds: float | None = None) -> Path:
+    """Render to MP3. `max_seconds` cuts the near-silent release tail FluidSynth keeps
+    rendering after the last event (some patches take a long time to fully decay)."""
     sf = Path(soundfont) if soundfont else DEFAULT_SOUNDFONT
     if not sf.exists():
         raise RenderError(f"soundfont not found: {sf}\n  run: bash scripts/fetch_soundfont.sh "
@@ -29,8 +32,10 @@ def render_mp3(midi_path: Path, mp3_path: Path, soundfont: Path | None = None,
         if r.returncode != 0 or not wav.exists():
             raise RenderError(f"fluidsynth failed:\n{r.stderr or r.stdout}")
         if shutil.which("ffmpeg"):
-            cmd = ["ffmpeg", "-y", "-loglevel", "error", "-i", str(wav),
-                   "-codec:a", "libmp3lame", "-q:a", "2", str(mp3_path)]
+            cmd = ["ffmpeg", "-y", "-loglevel", "error", "-i", str(wav)]
+            if max_seconds:
+                cmd += ["-t", f"{max_seconds:.2f}", "-af", "afade=t=out:st=%.2f:d=1" % max(0, max_seconds - 1)]
+            cmd += ["-codec:a", "libmp3lame", "-q:a", "2", str(mp3_path)]
         elif shutil.which("lame"):
             cmd = ["lame", "--quiet", "-V2", str(wav), str(mp3_path)]
         else:
